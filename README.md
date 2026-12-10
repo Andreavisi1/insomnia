@@ -1,139 +1,203 @@
-<p align="center"><img src="docs/icona.png" width="160" alt="Niente Nanna"></p>
+<p align="center"><img src="docs/icona.png" width="160" alt="Insomnia"></p>
 
-# Niente Nanna
+# Insomnia
 
-**Il Mac non va a nanna finché non lo dici tu.** Anche a coperchio chiuso e a batteria.
+**Your Mac stays awake until you say so.** Even with the lid closed.
 
-Niente Nanna è una piccola app per la barra dei menu di macOS. Serve quando un lavoro lungo deve
+Insomnia is a small menu bar app for macOS, made for long jobs that must finish: a build, a
+download, an agent, a data pipeline that runs at night.
+
+*[Italiano più sotto](#italiano).*
+
+- 👀 **Eyes open**: your Mac is awake. 🌙 **Moon**: your Mac sleeps as usual.
+- **Stay awake**: until you turn it off.
+- **Stay awake for…** 15 or 30 minutes, 1, 2, 4 or 8 hours, or **until 9 AM**. The time left shows
+  next to the icon.
+- **Awake while charging**: while plugged in it stays awake, even closed. Unplug it and it sleeps
+  normally again. Good for jobs that run every night.
+- **Even with the lid closed**: the manual modes keep it awake with the lid down too.
+- **Keep the display on**, **battery limit** (stops at 20%, or 10, 30, 50%, or never), **open at login**.
+- **Quit** or **Go back to sleep**: your Mac goes back exactly to how it was.
+
+English or Italian, following your Mac's language. macOS 13 or later, Apple Silicon and Intel.
+
+> Not to be confused with [Insomnia by Kong](https://insomnia.rest), the API client: a different app.
+> If you have it, the installer never touches it and puts this one in your own Applications folder.
+
+## Install
+
+**One command** (recommended). Open Terminal and paste:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/Andreavisi1/insomnia/main/install.sh | sh
+```
+
+It downloads the latest version, puts it in Applications and opens it. Run it again to update.
+
+**Disk image.** Download `Insomnia.dmg` from the [latest release](https://github.com/Andreavisi1/insomnia/releases/latest),
+open it and drag **Insomnia** to **Applications**. The first time, macOS blocks it because the app
+isn't signed with a paid Apple certificate: go to **System Settings → Privacy & Security**, scroll down
+and click **Open Anyway**.
+
+**From source** (needs `xcode-select --install`):
+
+```sh
+git clone https://github.com/Andreavisi1/insomnia.git && cd insomnia && ./build.sh --installa
+```
+
+## With the lid closed
+
+With the lid open, a system assertion is enough (the same thing `caffeinate` does), no password needed.
+With the lid closed macOS sleeps anyway, unless a system setting is changed with
+`pmset -a disablesleep 1`, which needs administrator rights.
+
+The first time you turn on **Awake while charging** or **Even with the lid closed**, the app asks for
+your Mac password **once**. It installs a rule in `/etc/sudoers.d/insomnia` that lets it run only these
+two commands, nothing else: `pmset -a disablesleep 1` and `pmset -a disablesleep 0`. `visudo` checks
+the rule before installing it. Remove it any time from **More → Remove the lid permission**.
+
+Sleep with the lid closed goes back to normal:
+
+- when the time you chose runs out, or when you unplug the charger (if it was closed, it sleeps right away);
+- when you choose **Go back to sleep** or **Quit**, log out or shut down;
+- **if the app dies**: a small "guardian" process puts sleep back by itself within 10 minutes.
+  If the app crashes, macOS reopens it (when "Open at login" is on) and it picks up where it was.
+
+If someone had already turned sleep off by hand (`sudo pmset -a disablesleep 1`), Insomnia notices,
+leaves it alone and offers **Restore normal sleep** in the menu.
+
+## From Terminal and Shortcuts
+
+```sh
+open -g "insomniamac://awake"                    # stay awake, no time limit
+open -g "insomniamac://awake?hours=2"            # for 2 hours (also minutes=45)
+open -g "insomniamac://awake?until=7:30&lid=1"   # until 7:30, with the lid closed too
+open -g "insomniamac://sleep"                    # back to normal
+```
+
+## Careful
+
+- A closed Mac in a bag that doesn't sleep gets hot. When travelling, pick a time limit.
+- While it keeps the Mac awake with the lid closed, even Apple menu → Sleep doesn't put it to sleep.
+
+## Uninstall
+
+From the menu: **More → Uninstall Insomnia…**. Or by hand:
+
+```sh
+pkill -x InsomniaMac
+rm -rf /Applications/Insomnia.app ~/Applications/Insomnia.app   # only if it's this one, not Kong's!
+rm -rf ~/Library/LaunchAgents/io.github.andreavisi1.insomnia.plist \
+  "$HOME/Library/Application Support/io.github.andreavisi1.insomnia"
+defaults delete io.github.andreavisi1.insomnia
+sudo rm -f /etc/sudoers.d/insomnia
+```
+
+## For developers
+
+```
+Sources/Motore.swift    the logic (session, deadline, battery, charger, lid, guardian), no UI
+Sources/Energia.swift   IOKit, pmset, battery, lid state, the guardian, the permission, settings
+Sources/App.swift       menu bar, menu (Italian and English), login item, insomniamac:// commands
+tests/                  tests: a fake system and a fake pmset
+tools/icona.swift       draws the icon (Resources/Insomnia.icns)
+```
+
+```sh
+./prove.sh                 # tests: they never touch your Mac's real sleep settings
+./build.sh --pacchetti     # build/Insomnia.dmg and build/Insomnia.zip
+```
+
+New release: update `VERSION`, then `git tag v$(cat VERSION) && git push --tags`. GitHub Actions
+builds, tests and publishes the dmg and zip in Releases.
+
+---
+
+## Italiano
+
+**Il Mac resta sveglio finché non lo dici tu.** Anche a coperchio chiuso.
+
+Insomnia è una piccola app per la barra dei menu di macOS, fatta per i lavori lunghi che devono
 arrivare in fondo: una build, uno scarico, un agente, una raccolta dati di notte.
 
-- 👀 **Occhi aperti**: il Mac è sveglio. 🌙 **Luna**: il Mac può dormire come sempre.
-- **Niente nanna**: sveglio finché non lo spegni.
-- **Niente nanna per…** 15 min, 30 min, 1, 2, 4 o 8 ore, oppure **fino alle 8 di mattina**. Accanto
+- 👀 **Occhi aperti**: il Mac è sveglio. 🌙 **Luna**: il Mac dorme come sempre.
+- **Resta sveglio**: finché non lo spegni.
+- **Resta sveglio per…** 15 o 30 minuti, 1, 2, 4 o 8 ore, oppure **fino alle 9 di mattina**. Accanto
   all'icona compare il tempo che manca.
-- **Anche a coperchio chiuso**: resta sveglio anche col coperchio abbassato.
-- **Tieni acceso lo schermo**: oltre al Mac, non si spegne nemmeno lo schermo.
-- **Batteria**: a batteria si ferma da solo al 20% (oppure al 10, 30 o 50%, o mai).
-- **Apri al login**: parte quando accendi il Mac.
-- **Esci** o **A nanna**: il Mac torna esattamente com'era.
+- **Sveglio in carica**: col caricatore attaccato resta sveglio, anche chiuso. Stacchi la spina e torna
+  a dormire normalmente. Fatto per i lavori che girano ogni notte.
+- **Anche a coperchio chiuso**: i modi a mano lo tengono sveglio anche col coperchio abbassato.
+- **Tieni acceso lo schermo**, **limite di batteria** (si ferma al 20%, o al 10, 30, 50%, o mai),
+  **apri al login**.
+- **Esci** o **Torna a dormire**: il Mac torna esattamente com'era.
 
-Il menu è in italiano. Funziona su macOS 13 o successivi, sia Apple Silicon sia Intel.
+Il menu è in italiano se il Mac è in italiano, se no in inglese. macOS 13 o successivi, Apple Silicon e Intel.
 
-## Installazione
+> Da non confondere con [l'Insomnia di Kong](https://insomnia.rest), il client per le API: è un'altra app.
+> Se ce l'hai, l'installer non la tocca e mette questa nella tua cartella Applicazioni personale.
 
-### Con un comando (consigliato)
+### Installazione
 
-Apri il Terminale e incolla:
-
-```sh
-curl -fsSL https://raw.githubusercontent.com/Andreavisi1/niente-nanna/main/install.sh | sh
-```
-
-Scarica l'ultima versione, la mette in Applicazioni e la apre. Lo stesso comando serve anche per
-aggiornarla.
-
-### Con l'immagine disco
-
-1. Scarica `NienteNanna.dmg` dall'[ultimo rilascio](https://github.com/Andreavisi1/niente-nanna/releases/latest).
-2. Aprila e trascina **Niente Nanna** in **Applicazioni**.
-3. La prima volta macOS la blocca, perché l'app non è firmata con un certificato Apple a pagamento.
-   Vai in **Impostazioni di Sistema → Privacy e sicurezza**, scorri in fondo e premi **Apri comunque**.
-   In alternativa, dal Terminale:
-   `xattr -dr com.apple.quarantine "/Applications/Niente Nanna.app"`.
-
-### Dal codice
-
-Servono i Command Line Tools di Xcode (`xcode-select --install`).
+**Con un comando** (consigliato). Apri il Terminale e incolla:
 
 ```sh
-git clone https://github.com/Andreavisi1/niente-nanna.git
-cd niente-nanna
-./build.sh --installa
+curl -fsSL https://raw.githubusercontent.com/Andreavisi1/insomnia/main/install.sh | sh
 ```
 
-## A coperchio chiuso
+Scarica l'ultima versione, la mette in Applicazioni e la apre. Lo stesso comando la aggiorna.
 
-A coperchio aperto basta un'asserzione di sistema: è quello che fa anche `caffeinate`, e non serve
-nessuna password. A coperchio chiuso macOS mette comunque il Mac a dormire, a meno di cambiare
-un'impostazione di sistema con `pmset -a disablesleep 1`, che richiede i permessi di amministratore.
+**Con l'immagine disco.** Scarica `Insomnia.dmg` dall'[ultimo rilascio](https://github.com/Andreavisi1/insomnia/releases/latest),
+aprila e trascina **Insomnia** in **Applicazioni**. La prima volta macOS la blocca, perché l'app non è
+firmata con un certificato Apple a pagamento: vai in **Impostazioni di Sistema → Privacy e sicurezza**,
+scorri in fondo e premi **Apri comunque**.
 
-La prima volta che accendi **Anche a coperchio chiuso**, l'app chiede la password del Mac **una volta
-sola**. Con quella installa in `/etc/sudoers.d/niente-nanna` una regola che le permette di lanciare
-soltanto questi due comandi, e nient'altro:
+**Dal codice** (serve `xcode-select --install`):
 
-```
-pmset -a disablesleep 1
-pmset -a disablesleep 0
+```sh
+git clone https://github.com/Andreavisi1/insomnia.git && cd insomnia && ./build.sh --installa
 ```
 
-`visudo` controlla la regola prima di installarla. Puoi toglierla quando vuoi da **Altro → Togli il
-permesso del coperchio**.
+### A coperchio chiuso
+
+A coperchio aperto basta un'asserzione di sistema (quello che fa anche `caffeinate`), senza password.
+A coperchio chiuso macOS mette comunque il Mac a dormire, a meno di cambiare un'impostazione di
+sistema con `pmset -a disablesleep 1`, che richiede i permessi di amministratore.
+
+La prima volta che accendi **Sveglio in carica** o **Anche a coperchio chiuso**, l'app chiede la
+password del Mac **una volta sola**. Installa in `/etc/sudoers.d/insomnia` una regola che le permette di
+lanciare soltanto due comandi, nient'altro: `pmset -a disablesleep 1` e `pmset -a disablesleep 0`.
+`visudo` controlla la regola prima di installarla. Si toglie quando vuoi da **Altro → Togli il permesso
+del coperchio**.
 
 Il sonno a coperchio chiuso torna normale:
 
-- quando il tempo scelto finisce;
-- quando scegli **A nanna** o **Esci**, quando fai logout o spegni il Mac;
-- se l'app viene chiusa a forza mentre c'è un tempo in corso. In quel caso ci pensa un piccolo
-  processo «guardiano» alla scadenza, e al riavvio l'app rimette comunque tutto a posto;
-- se l'app va in crash: se è attiva l'apertura al login, macOS la riapre e lei riprende o chiude la
-  sessione.
+- quando il tempo scelto finisce, o quando stacchi il caricatore (se era chiuso, si addormenta subito);
+- quando scegli **Torna a dormire** o **Esci**, quando fai logout o spegni il Mac;
+- **se l'app muore**: un piccolo processo «guardiano» rimette il sonno da solo entro 10 minuti. Se l'app
+  va in crash, macOS la riapre (con «Apri al login» acceso) e lei riprende da dove era.
 
-Se qualcun altro aveva già spento il sonno a mano (`sudo pmset -a disablesleep 1`), Niente Nanna se ne
-accorge, non lo tocca e lo segnala nel menu con **Rimetti il sonno normale**.
+Se qualcuno aveva già spento il sonno a mano (`sudo pmset -a disablesleep 1`), Insomnia se ne accorge,
+non lo tocca e nel menu propone **Rimetti il sonno normale**.
 
-## Dal Terminale e da Comandi rapidi
+### Dal Terminale e da Comandi rapidi
 
 ```sh
-open -g "nientenanna://sveglio"                          # niente nanna, senza limite
-open -g "nientenanna://sveglio?ore=2"                    # per 2 ore
-open -g "nientenanna://sveglio?minuti=45"                # per 45 minuti
-open -g "nientenanna://sveglio?fino=7:30&coperchio=1"    # fino alle 7:30, anche a coperchio chiuso
-open -g "nientenanna://nanna"                            # torna normale
+open -g "insomniamac://sveglio"                          # resta sveglio, senza limite
+open -g "insomniamac://sveglio?ore=2"                    # per 2 ore (anche minuti=45)
+open -g "insomniamac://sveglio?fino=7:30&coperchio=1"    # fino alle 7:30, anche a coperchio chiuso
+open -g "insomniamac://dormi"                            # torna normale
 ```
 
-Comodo prima di un lavoro lungo, ad esempio `open -g "nientenanna://sveglio?ore=3" && ./scarica-tutto.sh`.
-
-## Attenzione
+### Attenzione
 
 - Un Mac chiuso nello zaino che non dorme si scalda. In viaggio usa un tempo, non «senza limite».
-- Mentre è attiva la modalità coperchio, anche «Stop» dal menu Apple non mette il Mac a dormire.
-- Se lo togli a mano mentre la modalità coperchio è accesa, rimetti il sonno con
-  `sudo pmset -a disablesleep 0`.
+- Mentre lo tiene sveglio a coperchio chiuso, nemmeno «Stop» dal menu Apple lo mette a dormire.
 
-## Disinstallare
+### Disinstallare
 
-Dal menu: **Altro → Disinstalla Niente Nanna…**. Oppure a mano:
+Dal menu: **Altro → Disinstalla Insomnia…**. Oppure a mano, con i comandi della sezione
+[Uninstall](#uninstall) qui sopra.
 
-```sh
-pkill -x NienteNanna
-rm -rf "/Applications/Niente Nanna.app" ~/Library/LaunchAgents/io.github.andreavisi1.nientenanna.plist \
-  "$HOME/Library/Application Support/Niente Nanna"
-defaults delete io.github.andreavisi1.nientenanna
-sudo rm -f /etc/sudoers.d/niente-nanna
-```
-
-## Per chi sviluppa
-
-```
-Sources/Motore.swift    la logica (sessione, scadenza, batteria, coperchio), senza interfaccia
-Sources/Energia.swift   IOKit, pmset, batteria, il guardiano, il permesso, le preferenze
-Sources/App.swift       la barra dei menu, il menu, l'apertura al login, i comandi nientenanna://
-tests/                  le prove: un sistema finto e un pmset finto
-tools/icona.swift       disegna l'icona (Resources/NienteNanna.icns)
-```
-
-```sh
-./prove.sh                 # prove: non toccano il sonno vero del Mac
-./build.sh --pacchetti     # build/NienteNanna.dmg e build/NienteNanna.zip
-```
-
-Un rilascio nuovo: aggiorna `VERSION`, poi `git tag v$(cat VERSION) && git push --tags`. GitHub
-Actions compila, prova e pubblica dmg e zip nei Rilasci.
-
-## Grazie
-
-L'idea viene da [Insonnia](https://github.com/nunziogianfelice/insonnia) di Nunzio Gianfelice.
-
-## Licenza
+## License
 
 MIT

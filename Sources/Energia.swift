@@ -1,18 +1,22 @@
 // Energia.swift: il `Sistema` vero (IOKit, pmset, batteria), il permesso per pmset e le preferenze.
 // Niente AppKit qui: le prove lo compilano insieme al motore.
 
+import CoreGraphics
 import Foundation
+import IOKit
 import IOKit.ps
 import IOKit.pwr_mgt
 
 enum Costanti {
-    static let identificativo = Bundle.main.bundleIdentifier ?? "io.github.andreavisi1.nientenanna"
+    static let identificativo = Bundle.main.bundleIdentifier ?? "io.github.andreavisi1.insomnia"
+    static let pagina = "https://github.com/Andreavisi1/insomnia"
     /// Senza punti nel nome: sudo ignora i file di sudoers.d che contengono un punto.
-    static let filePermesso = "/etc/sudoers.d/niente-nanna"
+    static let filePermesso = "/etc/sudoers.d/insomnia"
     static let pmset = "/usr/bin/pmset"
+    /// Col bundle id, non «Insomnia»: quella cartella è dell'Insomnia di Kong.
     static var cartella: URL {
         FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-            .appendingPathComponent("Niente Nanna", isDirectory: true)
+            .appendingPathComponent(identificativo, isDirectory: true)
     }
 }
 
@@ -96,12 +100,31 @@ final class SistemaMac: Sistema {
         if acceso, id == 0 {
             var nuovo: IOPMAssertionID = 0
             let esito = IOPMAssertionCreateWithName(tipo as CFString, IOPMAssertionLevel(kIOPMAssertionLevelOn),
-                                                    "Niente Nanna" as CFString, &nuovo)
+                                                    "Insomnia" as CFString, &nuovo)
             if esito == kIOReturnSuccess { id = nuovo }
         } else if !acceso, id != 0 {
             IOPMAssertionRelease(id)
             id = 0
         }
+    }
+
+    func chiusoSenzaSchermi() -> Bool {
+        let radice = IOServiceGetMatchingService(kIOMainPortDefault, IOServiceMatching("IOPMrootDomain"))
+        guard radice != 0 else { return false }
+        defer { IOObjectRelease(radice) }
+        let chiuso = IORegistryEntryCreateCFProperty(radice, "AppleClamshellState" as CFString,
+                                                     kCFAllocatorDefault, 0)?.takeRetainedValue() as? Bool
+        guard chiuso == true else { return false }
+        // Coperchio chiuso con un monitor esterno attaccato: qualcuno lo sta usando, non si addormenta.
+        var quanti: UInt32 = 0
+        guard CGGetOnlineDisplayList(0, nil, &quanti) == .success else { return false }
+        var schermi = [CGDirectDisplayID](repeating: 0, count: Int(quanti))
+        guard CGGetOnlineDisplayList(quanti, &schermi, &quanti) == .success else { return false }
+        return !schermi.prefix(Int(quanti)).contains { CGDisplayIsBuiltin($0) == 0 }
+    }
+
+    func dormiOra() {
+        esegui([pmsetLettura, "sleepnow"])
     }
 
     /// Un processo staccato (`sleep N; pmset -a disablesleep 0`) che sopravvive all'app.
@@ -159,11 +182,14 @@ enum Permesso {
         guard let shell = shellInstallazione(utente: utente, file: Costanti.filePermesso) else {
             return (false, "Nome utente non previsto: \(utente)")
         }
-        return comeAmministratore(shell, perché: "Niente Nanna chiede la password una volta sola, per tenere sveglio il Mac anche a coperchio chiuso.")
+        return comeAmministratore(shell, perché: t(
+            "Insomnia chiede la password una volta sola, per tenere sveglio il Mac anche a coperchio chiuso.",
+            "Insomnia asks for your password once, to keep your Mac awake with the lid closed."))
     }
 
     static func togli() -> (ok: Bool, errore: String) {
-        comeAmministratore("rm -f \(Costanti.filePermesso)", perché: "Niente Nanna toglie il suo permesso per pmset.")
+        comeAmministratore("rm -f \(Costanti.filePermesso)", perché: t(
+            "Insomnia toglie il suo permesso per pmset.", "Insomnia is removing its pmset permission."))
     }
 
     /// La riga di sudoers, controllata da `visudo` prima di essere installata (0440 root:wheel).
@@ -210,5 +236,10 @@ final class ArchivioDefaults: Archivio {
     var preferenze: Preferenze {
         get { d.data(forKey: "preferenze").flatMap { try? JSONDecoder().decode(Preferenze.self, from: $0) } ?? Preferenze() }
         set { d.set(try? JSONEncoder().encode(newValue), forKey: "preferenze") }
+    }
+
+    var coperchioNostro: Bool {
+        get { d.bool(forKey: "coperchioNostro") }
+        set { d.set(newValue, forKey: "coperchioNostro") }
     }
 }
